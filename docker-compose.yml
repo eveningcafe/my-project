@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  calculator:
+    # Use the image pushed to Docker Hub by your CI/CD pipeline
+    image: eveningcafe/calculator:latest 
+    # Replace 'eveningcafe' with your actual Docker Hub username!
+    
+    # Since this is a command-line utility, we'll run it once when the container starts.
+    # To run your script with arguments, you would need to adjust the command
+    # or expose a network port if you plan to turn it into a web service (API).
+    
+    # If this is purely a command-line tool, you might not run it as a service,
+    # but for a standard deployment pattern, we define it this way.
+    
+    # If you later turn this into a web service running on port 8000, 
+    # you would uncomment the ports section:
+    # ports:
+    #   - "80:8000"
+    
+    restart: always # Keep the container running
+    
+    # This environment variable helps the deployment script know which image tag to pull
+    # environment:
+    #   - TAG=${TAG:-latest}

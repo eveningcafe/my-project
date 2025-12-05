@@ -73,3 +73,54 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+
+
+# -----------------------------------------------------------------
+  # JOB 3: Continuous Deployment (CD) to VPS
+  # -----------------------------------------------------------------
+  deploy:
+    # Only run on tags, and only after the Docker image is pushed
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [docker_build_and_push] 
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      # 1. Copy files to the VPS
+      - name: Copy files to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          # UPDATED: Changed 'app.py' to 'calculator.py'
+          source: "calculator.py,Dockerfile,docker-compose.yml" 
+          target: "~/myapp"
+          
+      # 2. Deploy on VPS via SSH
+      - name: Deploy on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          # The script pulls the *newly pushed* image from Docker Hub and restarts the service
+          script: |
+            echo "Starting deployment on VPS..."
+            cd ~/myapp
+            
+            # Stop and remove existing containers defined in docker-compose.yml
+            docker compose down 
+            
+            # Pull the latest image (to use the one pushed in the previous job)
+            docker compose pull 
+            
+            # Start containers detached (in the background)
+            # We use 'up -d --build' in case you want to rebuild locally on the VPS,
+            # but 'pull' + 'up -d' is more common in CD for faster deployment.
+            docker compose up -d --build
+            
+            echo "Deployment finished. Running containers:"
+            docker ps -a
